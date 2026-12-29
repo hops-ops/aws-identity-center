@@ -16,9 +16,9 @@
 apiVersion: identitystore.aws.m.upbound.io/v1beta1
 kind: User
 metadata:
-  name: {{ $user.resourceName }}
+  name: {{ $user.resourceName | toJson }}
   annotations:
-    {{ setResourceNameAnnotation (printf "identity-center-user-%s" $user.username) }}
+    {{ setResourceNameAnnotation (printf "identity-center-user-%s" $user.username | toJson) }}
     {{- if $user.externalName }}
     crossplane.io/external-name: {{ $user.externalName | quote }}
     {{- end }}
@@ -27,24 +27,26 @@ metadata:
 spec:
   managementPolicies: {{ toYaml $user.managementPolicies | nindent 4 }}
   forProvider:
-    identityStoreId: {{ $ic.identityStoreId }}
-    displayName: {{ $user.displayName }}
-    userName: {{ $user.username }}
-    {{- if $ic.region }}
-    region: {{ $ic.region }}
+    identityStoreId: {{ $ic.identityStoreId | toJson }}
+    {{- if $user.displayName }}
+    displayName: {{ $user.displayName | toJson }}
     {{- end }}
+    userName: {{ $user.username | toJson }}
+    {{- if $ic.region }}
+    region: {{ $ic.region | toJson }}
+    {{- end }}
+    {{- if or $user.givenName $user.lastName }}
     name:
-      {{- if $user.firstName }}
-      givenName: {{ $user.firstName }}
-      {{- else }}
-      givenName: {{ $user.displayName }}
+      {{- if $user.givenName }}
+      givenName: {{ $user.givenName | toJson }}
       {{- end }}
       {{- if $user.lastName }}
-      familyName: {{ $user.lastName }}
+      familyName: {{ $user.lastName | toJson }}
       {{- end }}
+    {{- end }}
     {{- if $user.email }}
     emails:
-      value: {{ $user.email }}
+      value: {{ $user.email | toJson }}
       type: work
       primary: true
     {{- end }}
@@ -52,8 +54,8 @@ spec:
     {{ toYaml . | nindent 4 }}
     {{- end }}
   providerConfigRef:
-    name: {{ $ic.providerConfig.name }}
-    kind: {{ $ic.providerConfig.kind }}
+    name: {{ $ic.providerConfig.name | toJson }}
+    kind: {{ $ic.providerConfig.kind | toJson }}
 
     {{- /* Group Memberships */}}
     {{- range $groupName := $user.groups }}
@@ -67,26 +69,26 @@ spec:
 apiVersion: identitystore.aws.m.upbound.io/v1beta1
 kind: GroupMembership
 metadata:
-  name: {{ printf "%s-ic-membership-%s" $ic.name $membershipSlug }}
+  name: {{ printf "%s-ic-membership-%s" $ic.name $membershipSlug | toJson }}
   annotations:
-    {{ setResourceNameAnnotation (printf "identity-center-group-membership-%s-%s" $user.username $groupName) }}
+    {{ setResourceNameAnnotation (printf "identity-center-group-membership-%s-%s" $user.username $groupName | toJson) }}
     {{- if $membershipExternalName }}
     crossplane.io/external-name: {{ $membershipExternalName | quote }}
     {{- end }}
 spec:
   managementPolicies: {{ toYaml $user.managementPolicies | nindent 4 }}
   forProvider:
-    identityStoreId: {{ $ic.identityStoreId }}
+    identityStoreId: {{ $ic.identityStoreId | toJson }}
     memberIdRef:
-      name: {{ $user.resourceName }}
+      name: {{ $user.resourceName | toJson }}
     groupIdRef:
-      name: {{ $groupResourceName }}
+      name: {{ $groupResourceName | toJson }}
     {{- if $ic.region }}
-    region: {{ $ic.region }}
+    region: {{ $ic.region | toJson }}
     {{- end }}
   providerConfigRef:
-    name: {{ $ic.providerConfig.name }}
-    kind: {{ $ic.providerConfig.kind }}
+    name: {{ $ic.providerConfig.name | toJson }}
+    kind: {{ $ic.providerConfig.kind | toJson }}
 
       {{- end }}
     {{- end }}

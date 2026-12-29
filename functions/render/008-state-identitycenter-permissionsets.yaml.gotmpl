@@ -29,6 +29,13 @@
     {{- end }}
     {{- $extName := $permissionSet.externalName | default "" }}
 
+    # Description defaults to "<name> permission set for <org>".
+    # An explicit "" means the permission set has none (import): no description is written.
+    {{- $description := printf "%s permission set for %s" $name $ic.name }}
+    {{- if hasKey $permissionSet "description" }}
+      {{- $description = $permissionSet.description }}
+    {{- end }}
+
     {{- $permissionSetResourceNames = set $permissionSetResourceNames $name $resourceName }}
     {{- $permissionSetManagementPolicies = set $permissionSetManagementPolicies $name $mgmtPolicies }}
     {{- if $extName }}
@@ -134,7 +141,7 @@
       "name" $name
       "resourceName" $resourceName
       "slug" $slug
-      "description" ($permissionSet.description | default (printf "%s permission set for %s" $name $ic.name))
+      "description" $description
       "sessionDuration" ($permissionSet.sessionDuration | default $ic.sessionDuration)
       "relayState" ($permissionSet.relayState | default $ic.relayState)
       "managementPolicies" $mgmtPolicies
@@ -143,6 +150,7 @@
       "inlinePolicy" ($permissionSet.inlinePolicy | default "")
       "managedPolicies" $managedPolicies
       "customerManagedPolicies" $customerManagedPolicies
+      "permissionsBoundary" ($permissionSet.permissionsBoundary | default dict)
       "assignments" $assignments
       "labels" (merge
         $ic.labels

@@ -4,6 +4,8 @@
 # =============================================================================
 # Identity Store Groups
 # =============================================================================
+# Every interpolated string is JSON-encoded (toJson) so a value such as
+# "Ops: On-Call", "On" or "123" stays the string the spec gave.
 
 {{- if $state.identityCenter.groups.render }}
   {{- $ic := $state.identityCenter }}
@@ -14,9 +16,9 @@
 apiVersion: identitystore.aws.m.upbound.io/v1beta1
 kind: Group
 metadata:
-  name: {{ $group.resourceName }}
+  name: {{ $group.resourceName | toJson }}
   annotations:
-    {{ setResourceNameAnnotation (printf "identity-center-group-%s" $group.name) }}
+    {{ setResourceNameAnnotation (printf "identity-center-group-%s" $group.name | toJson) }}
     {{- if $group.externalName }}
     crossplane.io/external-name: {{ $group.externalName | quote }}
     {{- end }}
@@ -25,20 +27,20 @@ metadata:
 spec:
   managementPolicies: {{ toYaml $group.managementPolicies | nindent 4 }}
   forProvider:
-    identityStoreId: {{ $ic.identityStoreId }}
-    displayName: {{ $group.displayName }}
+    identityStoreId: {{ $ic.identityStoreId | toJson }}
+    displayName: {{ $group.displayName | toJson }}
     {{- if $ic.region }}
-    region: {{ $ic.region }}
+    region: {{ $ic.region | toJson }}
     {{- end }}
     {{- if $group.description }}
-    description: {{ $group.description }}
+    description: {{ $group.description | toJson }}
     {{- end }}
     {{- with $group.forProvider }}
     {{ toYaml . | nindent 4 }}
     {{- end }}
   providerConfigRef:
-    name: {{ $ic.providerConfig.name }}
-    kind: {{ $ic.providerConfig.kind }}
+    name: {{ $ic.providerConfig.name | toJson }}
+    kind: {{ $ic.providerConfig.kind | toJson }}
 
   {{- end }}
 {{- end }}

@@ -40,32 +40,32 @@
 apiVersion: ssoadmin.aws.m.upbound.io/v1beta1
 kind: AccountAssignment
 metadata:
-  name: {{ $assignmentResourceName }}
+  name: {{ $assignmentResourceName | toJson }}
   annotations:
-    {{ setResourceNameAnnotation $assignmentAnnotationKey }}
+    {{ setResourceNameAnnotation ($assignmentAnnotationKey | toJson) }}
   labels:
     {{- toYaml $ps.labels | nindent 4 }}
 spec:
   managementPolicies: {{ toYaml $ps.assignmentManagementPolicies | nindent 4 }}
   forProvider:
-    instanceArn: {{ $ic.instanceArn }}
+    instanceArn: {{ $ic.instanceArn | toJson }}
     permissionSetArnRef:
-      name: {{ $ps.resourceName }}
-    principalType: {{ $principalType }}
+      name: {{ $ps.resourceName | toJson }}
+    principalType: {{ $principalType | toJson }}
     {{- if $resolvedPrincipalId }}
-    principalId: {{ $resolvedPrincipalId }}
+    principalId: {{ $resolvedPrincipalId | toJson }}
     {{- else if and $principalRef (eq $principalType "GROUP") }}
     principalIdFromGroupRef:
-      name: {{ $principalRef }}
+      name: {{ $principalRef | toJson }}
     {{- end }}
-    targetId: "{{ $accountId }}"
+    targetId: {{ $accountId | toJson }}
     targetType: AWS_ACCOUNT
     {{- if $ic.region }}
-    region: {{ $ic.region }}
+    region: {{ $ic.region | toJson }}
     {{- end }}
   providerConfigRef:
-    name: {{ $ic.providerConfig.name }}
-    kind: {{ $ic.providerConfig.kind }}
+    name: {{ $ic.providerConfig.name | toJson }}
+    kind: {{ $ic.providerConfig.kind | toJson }}
 
         {{- /* Usage: Delete AccountAssignment before PermissionSet */}}
         {{- $assignmentReady := get $obs.readiness.accountAssignments $assignmentAnnotationKey | default false }}
@@ -76,21 +76,21 @@ spec:
 apiVersion: protection.crossplane.io/v1beta1
 kind: Usage
 metadata:
-  name: {{ printf "delete-%s-before-%s" $assignmentResourceName $ps.resourceName }}
+  name: {{ printf "delete-%s-before-%s" $assignmentResourceName $ps.resourceName | toJson }}
   annotations:
-    {{ setResourceNameAnnotation (printf "delete-%s-before-%s" $assignmentAnnotationKey $ps.name) }}
+    {{ setResourceNameAnnotation (printf "delete-%s-before-%s" $assignmentAnnotationKey $ps.name | toJson) }}
 spec:
   replayDeletion: true
   of:
     apiVersion: ssoadmin.aws.m.upbound.io/v1beta1
     kind: PermissionSet
     resourceRef:
-      name: {{ $ps.resourceName }}
+      name: {{ $ps.resourceName | toJson }}
   by:
     apiVersion: ssoadmin.aws.m.upbound.io/v1beta1
     kind: AccountAssignment
     resourceRef:
-      name: {{ $assignmentResourceName }}
+      name: {{ $assignmentResourceName | toJson }}
 
         {{- end }}
       {{- end }}

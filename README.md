@@ -276,6 +276,26 @@ spec:
         - arn:aws:iam::aws:policy/AdministratorAccess
 ```
 
+#### Import exactly, observe only
+
+To bring an existing setup under Crossplane without changing it, set
+`managementPolicies: ["Observe"]` and state every value as AWS holds it. See
+[examples/identitycenters/import-existing.yaml](examples/identitycenters/import-existing.yaml).
+
+| AWS has | Write |
+|---------|-------|
+| A permission set with no description | `description: ""` (omitting it applies the default description) |
+| Specific tags on a permission set, or none | `forProvider.tags: {...}` or `forProvider.tags: {}` - the complete tag set, without the `Name` and `hops.ops.com.ai/*` defaults |
+| A user with no display name or given name | `displayName: ""`, `firstName: ""` |
+| A user with no email | omit `email` |
+| An email that is not the primary work email | `forProvider.emails: {value: ..., type: ..., primary: ...}` |
+| A permissions boundary | `permissionsBoundary.managedPolicyArn` or `permissionsBoundary.customerManagedPolicyReference` |
+| Assignments that are not every account x every principal | `assignments: [{accountId, principal: {type, name}}]` |
+| An assignment to a principal that is not in this spec (for example a group synced from an external IdP) | `assignments: [{accountId, principal: {type, id}}]` |
+| Two names that produce the same resource name (`a.b` and `a_b`) | a different `username` / `name` as the key, and the real name in `forProvider.userName` / `forProvider.name` |
+
+Each key under `forProvider` replaces the template's whole value for that key.
+
 ## Accessing AWS
 
 After Identity Center is ready:

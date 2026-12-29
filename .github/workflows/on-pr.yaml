@@ -38,7 +38,8 @@ jobs:
           { "example": "examples/identitycenters/groups.yaml" },
           { "example": "examples/identitycenters/groups.yaml", "observed": "examples/test/mocks/observed-resources/groups/steps/1/" },
           { "example": "examples/identitycenters/groups.yaml", "observed": "examples/test/mocks/observed-resources/groups/steps/2/" },
-          { "example": "examples/identitycenters/test-no-users.yaml" }
+          { "example": "examples/identitycenters/test-no-users.yaml" },
+          { "example": "examples/identitycenters/import-existing.yaml" }
         ]
       api_path: apis/identitycenters
       error_on_missing_schemas: true

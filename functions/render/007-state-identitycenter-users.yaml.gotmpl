@@ -32,11 +32,19 @@
     {{- $userGroupMemberships = set $userGroupMemberships $username ($user.groups | default list) }}
     {{- $userGroupMembershipExternalNames = set $userGroupMembershipExternalNames $username ($user.groupMembershipExternalNames | default dict) }}
 
-    # Compute displayName: explicit > firstName+lastName > username
-    {{- $displayName := $user.displayName }}
-    {{- if not $displayName }}
+    # Compute displayName: explicit > firstName+lastName > username.
+    # An explicit "" means the user has none (import): no displayName is written.
+    {{- $displayName := $user.displayName | default "" }}
+    {{- if not (hasKey $user "displayName") }}
       {{- $fullName := trim (printf "%s %s" ($user.firstName | default "") ($user.lastName | default "")) }}
       {{- $displayName = $fullName | default $username }}
+    {{- end }}
+
+    # Compute givenName: firstName > displayName.
+    # An explicit firstName "" means the user has none (import): no givenName is written.
+    {{- $givenName := $user.firstName | default "" }}
+    {{- if not (hasKey $user "firstName") }}
+      {{- $givenName = $displayName }}
     {{- end }}
 
     {{- $userConfig := dict
@@ -45,7 +53,7 @@
       "slug" $userSlug
       "displayName" $displayName
       "email" ($user.email | default "")
-      "firstName" ($user.firstName | default "")
+      "givenName" $givenName
       "lastName" ($user.lastName | default "")
       "managementPolicies" $mgmtPolicies
       "externalName" $extName
