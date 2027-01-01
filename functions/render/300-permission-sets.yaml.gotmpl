@@ -2,8 +2,10 @@
 # yaml-language-server: $schema=../../.up/json/models/index.schema.json
 
 # =============================================================================
-# Permission Sets, Inline Policies, and Policy Attachments
+# Permission Sets, Inline Policies, Policy Attachments, and Permissions Boundaries
 # =============================================================================
+# Every interpolated string is JSON-encoded (toJson) so a value such as
+# "Ops: On-Call", "On" or "123" stays the string the spec gave.
 
 {{- if $state.identityCenter.permissionSets.render }}
   {{- $ic := $state.identityCenter }}
@@ -17,9 +19,9 @@
 apiVersion: ssoadmin.aws.m.upbound.io/v1beta1
 kind: PermissionSet
 metadata:
-  name: {{ $ps.resourceName }}
+  name: {{ $ps.resourceName | toJson }}
   annotations:
-    {{ setResourceNameAnnotation (printf "permission-set-%s" $ps.name) }}
+    {{ setResourceNameAnnotation (printf "permission-set-%s" $ps.name | toJson) }}
     {{- if $ps.externalName }}
     crossplane.io/external-name: {{ $ps.externalName | quote }}
     {{- end }}
@@ -28,18 +30,20 @@ metadata:
 spec:
   managementPolicies: {{ toYaml $ps.managementPolicies | nindent 4 }}
   forProvider:
-    instanceArn: {{ $ic.instanceArn }}
-    name: {{ $ps.name }}
-    description: {{ $ps.description }}
-    sessionDuration: {{ $ps.sessionDuration }}
+    instanceArn: {{ $ic.instanceArn | toJson }}
+    name: {{ $ps.name | toJson }}
+    {{- if $ps.description }}
+    description: {{ $ps.description | toJson }}
+    {{- end }}
+    sessionDuration: {{ $ps.sessionDuration | toJson }}
     {{- if $ic.region }}
-    region: {{ $ic.region }}
+    region: {{ $ic.region | toJson }}
     {{- end }}
     {{- if $ps.relayState }}
-    relayState: {{ $ps.relayState }}
+    relayState: {{ $ps.relayState | toJson }}
     {{- end }}
     tags:
-      Name: {{ $ps.resourceName }}
+      Name: {{ $ps.resourceName | toJson }}
       {{- if $ps.tags }}
       {{- toYaml $ps.tags | nindent 6 }}
       {{- end }}
@@ -47,8 +51,8 @@ spec:
     {{ toYaml . | nindent 4 }}
     {{- end }}
   providerConfigRef:
-    name: {{ $ic.providerConfig.name }}
-    kind: {{ $ic.providerConfig.kind }}
+    name: {{ $ic.providerConfig.name | toJson }}
+    kind: {{ $ic.providerConfig.kind | toJson }}
 
     {{- /* Inline Policy */}}
     {{- if $ps.inlinePolicy }}
@@ -58,25 +62,24 @@ spec:
 apiVersion: ssoadmin.aws.m.upbound.io/v1beta1
 kind: PermissionSetInlinePolicy
 metadata:
-  name: {{ printf "%s-inline" $ps.resourceName }}
+  name: {{ printf "%s-inline" $ps.resourceName | toJson }}
   annotations:
-    {{ setResourceNameAnnotation (printf "permission-set-inline-policy-%s" $ps.name) }}
+    {{ setResourceNameAnnotation (printf "permission-set-inline-policy-%s" $ps.name | toJson) }}
   labels:
     {{- toYaml $ps.labels | nindent 4 }}
 spec:
   managementPolicies: {{ toYaml $ps.managementPolicies | nindent 4 }}
   forProvider:
-    instanceArn: {{ $ic.instanceArn }}
-    inlinePolicy: |
-{{ $ps.inlinePolicy | indent 6 }}
+    instanceArn: {{ $ic.instanceArn | toJson }}
+    inlinePolicy: {{ $ps.inlinePolicy | toJson }}
     permissionSetArnRef:
-      name: {{ $ps.resourceName }}
+      name: {{ $ps.resourceName | toJson }}
     {{- if $ic.region }}
-    region: {{ $ic.region }}
+    region: {{ $ic.region | toJson }}
     {{- end }}
   providerConfigRef:
-    name: {{ $ic.providerConfig.name }}
-    kind: {{ $ic.providerConfig.kind }}
+    name: {{ $ic.providerConfig.name | toJson }}
+    kind: {{ $ic.providerConfig.kind | toJson }}
 
       {{- /* Usage: Delete InlinePolicy before PermissionSet */}}
       {{- $inlineReady := get $obs.readiness.inlinePolicies $ps.name | default false }}
@@ -87,21 +90,86 @@ spec:
 apiVersion: protection.crossplane.io/v1beta1
 kind: Usage
 metadata:
-  name: {{ printf "delete-%s-inline-before-%s" $ps.resourceName $ps.resourceName }}
+  name: {{ printf "delete-%s-inline-before-%s" $ps.resourceName $ps.resourceName | toJson }}
   annotations:
-    {{ setResourceNameAnnotation (printf "delete-inline-policy-before-%s" $ps.name) }}
+    {{ setResourceNameAnnotation (printf "delete-inline-policy-before-%s" $ps.name | toJson) }}
 spec:
   replayDeletion: true
   of:
     apiVersion: ssoadmin.aws.m.upbound.io/v1beta1
     kind: PermissionSet
     resourceRef:
-      name: {{ $ps.resourceName }}
+      name: {{ $ps.resourceName | toJson }}
   by:
     apiVersion: ssoadmin.aws.m.upbound.io/v1beta1
     kind: PermissionSetInlinePolicy
     resourceRef:
-      name: {{ printf "%s-inline" $ps.resourceName }}
+      name: {{ printf "%s-inline" $ps.resourceName | toJson }}
+
+      {{- end }}
+    {{- end }}
+
+    {{- /* Permissions Boundary */}}
+    {{- $boundary := $ps.permissionsBoundary }}
+    {{- $boundaryPolicy := $boundary.customerManagedPolicyReference | default dict }}
+    {{- if or $boundary.managedPolicyArn $boundaryPolicy.name }}
+
+---
+
+apiVersion: ssoadmin.aws.m.upbound.io/v1beta1
+kind: PermissionsBoundaryAttachment
+metadata:
+  name: {{ printf "%s-boundary" $ps.resourceName | toJson }}
+  annotations:
+    {{ setResourceNameAnnotation (printf "permission-set-permissions-boundary-%s" $ps.name | toJson) }}
+  labels:
+    {{- toYaml $ps.labels | nindent 4 }}
+spec:
+  managementPolicies: {{ toYaml $ps.managementPolicies | nindent 4 }}
+  forProvider:
+    instanceArn: {{ $ic.instanceArn | toJson }}
+    permissionSetArnRef:
+      name: {{ $ps.resourceName | toJson }}
+    permissionsBoundary:
+      {{- if $boundary.managedPolicyArn }}
+      managedPolicyArn: {{ $boundary.managedPolicyArn | toJson }}
+      {{- end }}
+      {{- if $boundaryPolicy.name }}
+      customerManagedPolicyReference:
+        name: {{ $boundaryPolicy.name | toJson }}
+        path: {{ $boundaryPolicy.path | default "/" | toJson }}
+      {{- end }}
+    {{- if $ic.region }}
+    region: {{ $ic.region | toJson }}
+    {{- end }}
+  providerConfigRef:
+    name: {{ $ic.providerConfig.name | toJson }}
+    kind: {{ $ic.providerConfig.kind | toJson }}
+
+      {{- /* Usage: Delete PermissionsBoundaryAttachment before PermissionSet */}}
+      {{- $boundaryReady := get $obs.readiness.permissionsBoundaries $ps.name | default false }}
+      {{- if and $psReady $boundaryReady }}
+
+---
+
+apiVersion: protection.crossplane.io/v1beta1
+kind: Usage
+metadata:
+  name: {{ printf "delete-%s-boundary-before-%s" $ps.resourceName $ps.resourceName | toJson }}
+  annotations:
+    {{ setResourceNameAnnotation (printf "delete-permissions-boundary-before-%s" $ps.name | toJson) }}
+spec:
+  replayDeletion: true
+  of:
+    apiVersion: ssoadmin.aws.m.upbound.io/v1beta1
+    kind: PermissionSet
+    resourceRef:
+      name: {{ $ps.resourceName | toJson }}
+  by:
+    apiVersion: ssoadmin.aws.m.upbound.io/v1beta1
+    kind: PermissionsBoundaryAttachment
+    resourceRef:
+      name: {{ printf "%s-boundary" $ps.resourceName | toJson }}
 
       {{- end }}
     {{- end }}
@@ -114,24 +182,24 @@ spec:
 apiVersion: ssoadmin.aws.m.upbound.io/v1beta1
 kind: ManagedPolicyAttachment
 metadata:
-  name: {{ $policy.resourceName }}
+  name: {{ $policy.resourceName | toJson }}
   annotations:
-    {{ setResourceNameAnnotation $policy.annotationKey }}
+    {{ setResourceNameAnnotation ($policy.annotationKey | toJson) }}
   labels:
     {{- toYaml $ps.labels | nindent 4 }}
 spec:
   managementPolicies: {{ toYaml $ps.managementPolicies | nindent 4 }}
   forProvider:
-    instanceArn: {{ $ic.instanceArn }}
-    managedPolicyArn: {{ $policy.arn }}
+    instanceArn: {{ $ic.instanceArn | toJson }}
+    managedPolicyArn: {{ $policy.arn | toJson }}
     permissionSetArnRef:
-      name: {{ $ps.resourceName }}
+      name: {{ $ps.resourceName | toJson }}
     {{- if $ic.region }}
-    region: {{ $ic.region }}
+    region: {{ $ic.region | toJson }}
     {{- end }}
   providerConfigRef:
-    name: {{ $ic.providerConfig.name }}
-    kind: {{ $ic.providerConfig.kind }}
+    name: {{ $ic.providerConfig.name | toJson }}
+    kind: {{ $ic.providerConfig.kind | toJson }}
 
       {{- /* Usage: Delete ManagedPolicyAttachment before PermissionSet */}}
       {{- $managedReady := get $obs.readiness.managedPolicies $policy.annotationKey | default false }}
@@ -142,21 +210,21 @@ spec:
 apiVersion: protection.crossplane.io/v1beta1
 kind: Usage
 metadata:
-  name: {{ printf "delete-%s-before-%s" $policy.resourceName $ps.resourceName }}
+  name: {{ printf "delete-%s-before-%s" $policy.resourceName $ps.resourceName | toJson }}
   annotations:
-    {{ setResourceNameAnnotation (printf "delete-%s-before-%s" $policy.annotationKey $ps.name) }}
+    {{ setResourceNameAnnotation (printf "delete-%s-before-%s" $policy.annotationKey $ps.name | toJson) }}
 spec:
   replayDeletion: true
   of:
     apiVersion: ssoadmin.aws.m.upbound.io/v1beta1
     kind: PermissionSet
     resourceRef:
-      name: {{ $ps.resourceName }}
+      name: {{ $ps.resourceName | toJson }}
   by:
     apiVersion: ssoadmin.aws.m.upbound.io/v1beta1
     kind: ManagedPolicyAttachment
     resourceRef:
-      name: {{ $policy.resourceName }}
+      name: {{ $policy.resourceName | toJson }}
 
       {{- end }}
     {{- end }}
@@ -169,28 +237,28 @@ spec:
 apiVersion: ssoadmin.aws.m.upbound.io/v1beta1
 kind: CustomerManagedPolicyAttachment
 metadata:
-  name: {{ $policy.resourceName }}
+  name: {{ $policy.resourceName | toJson }}
   annotations:
-    {{ setResourceNameAnnotation $policy.annotationKey }}
+    {{ setResourceNameAnnotation ($policy.annotationKey | toJson) }}
   labels:
     {{- toYaml $ps.labels | nindent 4 }}
 spec:
   managementPolicies: {{ toYaml $ps.managementPolicies | nindent 4 }}
   forProvider:
-    instanceArn: {{ $ic.instanceArn }}
+    instanceArn: {{ $ic.instanceArn | toJson }}
     permissionSetArnRef:
-      name: {{ $ps.resourceName }}
+      name: {{ $ps.resourceName | toJson }}
     customerManagedPolicyReference:
-      name: {{ $policy.name }}
+      name: {{ $policy.name | toJson }}
       {{- if $policy.path }}
-      path: {{ $policy.path }}
+      path: {{ $policy.path | toJson }}
       {{- end }}
     {{- if $ic.region }}
-    region: {{ $ic.region }}
+    region: {{ $ic.region | toJson }}
     {{- end }}
   providerConfigRef:
-    name: {{ $ic.providerConfig.name }}
-    kind: {{ $ic.providerConfig.kind }}
+    name: {{ $ic.providerConfig.name | toJson }}
+    kind: {{ $ic.providerConfig.kind | toJson }}
 
       {{- /* Usage: Delete CustomerManagedPolicyAttachment before PermissionSet */}}
       {{- $customerReady := get $obs.readiness.customerManagedPolicies $policy.annotationKey | default false }}
@@ -201,21 +269,21 @@ spec:
 apiVersion: protection.crossplane.io/v1beta1
 kind: Usage
 metadata:
-  name: {{ printf "delete-%s-before-%s" $policy.resourceName $ps.resourceName }}
+  name: {{ printf "delete-%s-before-%s" $policy.resourceName $ps.resourceName | toJson }}
   annotations:
-    {{ setResourceNameAnnotation (printf "delete-%s-before-%s" $policy.annotationKey $ps.name) }}
+    {{ setResourceNameAnnotation (printf "delete-%s-before-%s" $policy.annotationKey $ps.name | toJson) }}
 spec:
   replayDeletion: true
   of:
     apiVersion: ssoadmin.aws.m.upbound.io/v1beta1
     kind: PermissionSet
     resourceRef:
-      name: {{ $ps.resourceName }}
+      name: {{ $ps.resourceName | toJson }}
   by:
     apiVersion: ssoadmin.aws.m.upbound.io/v1beta1
     kind: CustomerManagedPolicyAttachment
     resourceRef:
-      name: {{ $policy.resourceName }}
+      name: {{ $policy.resourceName | toJson }}
 
       {{- end }}
     {{- end }}

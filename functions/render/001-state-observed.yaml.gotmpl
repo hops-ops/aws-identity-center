@@ -42,6 +42,7 @@
 {{- $inlinePolicyReadyMap := dict }}
 {{- $managedPolicyReadyMap := dict }}
 {{- $customerManagedReadyMap := dict }}
+{{- $permissionsBoundaryReadyMap := dict }}
 {{- $accountAssignmentReadyMap := dict }}
 
 {{- range $permissionSet := $eff.permissionSets }}
@@ -75,6 +76,18 @@
       {{- end }}
     {{- end }}
     {{- $inlinePolicyReadyMap = set $inlinePolicyReadyMap $name $inlineReady }}
+  {{- end }}
+
+  # Permissions boundary readiness
+  {{- if $permissionSet.permissionsBoundary }}
+    {{- $boundaryObs := get $raw (printf "permission-set-permissions-boundary-%s" $name) | default dict }}
+    {{- $boundaryReady := false }}
+    {{- range (($boundaryObs.resource | default dict).status | default dict).conditions | default list }}
+      {{- if and (eq (get . "type") "Ready") (eq (get . "status") "True") }}
+        {{- $boundaryReady = true }}
+      {{- end }}
+    {{- end }}
+    {{- $permissionsBoundaryReadyMap = set $permissionsBoundaryReadyMap $name $boundaryReady }}
   {{- end }}
 
   # Managed policy readiness
@@ -177,6 +190,7 @@
     "inlinePolicies" $inlinePolicyReadyMap
     "managedPolicies" $managedPolicyReadyMap
     "customerManagedPolicies" $customerManagedReadyMap
+    "permissionsBoundaries" $permissionsBoundaryReadyMap
     "accountAssignments" $accountAssignmentReadyMap
   )
 ) }}

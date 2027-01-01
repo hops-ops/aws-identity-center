@@ -1,0 +1,82 @@
+# Import an existing Identity Center setup exactly as it is in AWS.
+#
+# Observe only: nothing is created, updated or deleted. State every value as
+# AWS holds it: a field left out gets a default that may differ from AWS.
+#
+#   - externalName adopts the existing group, user, membership or permission set
+#   - description: "" / displayName: "" / firstName: "" mean "AWS has none"
+#     (omitting the field would apply the default instead)
+#   - forProvider.tags is the complete tag set (no Name or hops.ops.com.ai tags)
+#   - assignments lists each assignment; principal.id targets a principal that
+#     is not in this spec (for example a group synced from an external IdP)
+apiVersion: aws.hops.ops.com.ai/v1alpha1
+kind: IdentityCenter
+metadata:
+  name: imported-sso
+  namespace: default
+spec:
+  organizationName: imported
+  managementPolicies: ["Observe"]
+  providerConfigRef:
+    name: aws-provider
+  region: us-east-1
+  identityStoreId: d-1234567890
+  identityCenter:
+    instanceArn: arn:aws:sso:::instance/ssoins-1234567890abcdef
+  groups:
+    - name: ops-on-call
+      displayName: "Ops: On-Call"
+      externalName: 94482488-3041-7026-18f3-be45837cd0e4
+  users:
+    - username: jane@example.com
+      displayName: "Doe, Jane: SRE"
+      firstName: Jane
+      lastName: Doe
+      email: jane@example.com
+      externalName: 84a8c4c8-9071-70d5-2c4e-9b0f3a1d5e77
+      groups: [ops-on-call]
+      groupMembershipExternalNames:
+        ops-on-call: a4b8d4f8-10c1-7083-0d5a-6f1b2c3d4e5f
+    # Created through the API with only a username
+    - username: svc-deploy
+      displayName: ""
+      firstName: ""
+      externalName: c4f8e4a8-b0d1-70f3-4e6a-1c2d3e4f5a6b
+  permissionSets:
+    # No description and no tags in AWS
+    - name: AdministratorAccess
+      externalName: arn:aws:sso:::permissionSet/ssoins-1234567890abcdef/ps-1111111111111111,arn:aws:sso:::instance/ssoins-1234567890abcdef
+      description: ""
+      sessionDuration: PT4H
+      forProvider:
+        tags: {}
+      managedPolicies:
+        - arn:aws:iam::aws:policy/AdministratorAccess
+      permissionsBoundary:
+        managedPolicyArn: arn:aws:iam::aws:policy/PowerUserAccess
+      assignments:
+        - accountId: "111111111111"
+          principal:
+            type: GROUP
+            name: ops-on-call
+        # Group synced from an external identity provider
+        - accountId: "222222222222"
+          principal:
+            type: GROUP
+            id: 44b8f4e8-20a1-7095-6b7c-8d9e0f1a2b3c
+    - name: ReadOnly
+      externalName: arn:aws:sso:::permissionSet/ssoins-1234567890abcdef/ps-2222222222222222,arn:aws:sso:::instance/ssoins-1234567890abcdef
+      description: "Read only: all accounts"
+      sessionDuration: PT1H
+      relayState: https://console.aws.amazon.com/billing/home
+      forProvider:
+        tags:
+          CostCenter: "1234"
+          Team: "Ops: On-Call"
+      managedPolicies:
+        - arn:aws:iam::aws:policy/ReadOnlyAccess
+      assignments:
+        - accountId: "222222222222"
+          principal:
+            type: USER
+            id: 84a8c4c8-9071-70d5-2c4e-9b0f3a1d5e77

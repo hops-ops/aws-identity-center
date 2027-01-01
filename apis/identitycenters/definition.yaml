@@ -140,20 +140,35 @@ spec:
                 items:
                   type: object
                   required:
-                  - email
                   - username
                   properties:
                     username:
                       type: string
-                      description: Identity Store username.
+                      description: |
+                        Identity Store username. Also the key other fields refer to
+                        (groups membership, assignToUsers, assignments) and the source of
+                        the resource name. When two usernames produce the same resource
+                        name, give one a different key here and its real username in
+                        forProvider.userName.
                     email:
                       type: string
+                      description: |
+                        Email address, written as the primary work email. Omit for a
+                        user without one. For any other type or primary flag set
+                        forProvider.emails.
                     firstName:
                       type: string
+                      description: |
+                        Given name. Defaults to the display name when omitted. Set to ""
+                        for a user that has no given name.
                     lastName:
                       type: string
+                      description: Family name. Not written when omitted.
                     displayName:
                       type: string
+                      description: |
+                        Display name. Defaults to "firstName lastName", then username,
+                        when omitted. Set to "" for a user that has no display name.
                     externalName:
                       type: string
                       description: |
@@ -189,7 +204,10 @@ spec:
                       x-kubernetes-preserve-unknown-fields: true
                     forProvider:
                       type: object
-                      description: Override any forProvider field on the rendered User resource. Keys here overwrite template defaults. See provider docs.
+                      description: |
+                        Override any forProvider field on the rendered User resource. Each
+                        key here replaces the template's whole value for that key (for
+                        example emails or name). See provider docs.
                       x-kubernetes-preserve-unknown-fields: true
               permissionSets:
                 type: array
@@ -201,9 +219,17 @@ spec:
                   properties:
                     name:
                       type: string
-                      description: Name of the permission set presented in the AWS console.
+                      description: |
+                        Name of the permission set presented in the AWS console. Also the
+                        key for status and the source of the resource name. When two
+                        names produce the same resource name, give one a different key
+                        here and its real name in forProvider.name.
                     description:
                       type: string
+                      description: |
+                        Description. Defaults to "<name> permission set for
+                        <organizationName>" when omitted. Set to "" for a permission set
+                        that has no description.
                     relayState:
                       type: string
                     sessionDuration:
@@ -265,12 +291,42 @@ spec:
                           path:
                             type: string
                             description: Path containing the IAM policy. Defaults to /.
+                    permissionsBoundary:
+                      type: object
+                      description: |
+                        Permissions boundary attached to the permission set. Set exactly
+                        one of managedPolicyArn or customerManagedPolicyReference.
+                      properties:
+                        managedPolicyArn:
+                          type: string
+                          description: ARN of an AWS managed policy used as the boundary.
+                        customerManagedPolicyReference:
+                          type: object
+                          description: Customer managed policy used as the boundary. It must exist in every account the permission set is assigned to.
+                          required:
+                          - name
+                          properties:
+                            name:
+                              type: string
+                              description: Name of the IAM policy.
+                            path:
+                              type: string
+                              description: Path containing the IAM policy. Defaults to /.
                     tags:
                       type: object
+                      description: |
+                        Extra tags merged onto the default tags (Name, hops.ops.com.ai/managed,
+                        hops.ops.com.ai/identitycenter, spec.tags, identityCenter.tags).
+                        To state the complete tag set instead, with no defaults, use
+                        forProvider.tags.
                       x-kubernetes-preserve-unknown-fields: true
                     forProvider:
                       type: object
-                      description: Override any forProvider field on the rendered PermissionSet resource. Keys here overwrite template defaults. See provider docs.
+                      description: |
+                        Override any forProvider field on the rendered PermissionSet
+                        resource. Each key here replaces the template's whole value for
+                        that key: forProvider.tags is the complete tag set (use {} for a
+                        permission set without tags). See provider docs.
                       x-kubernetes-preserve-unknown-fields: true
                     assignToAccounts:
                       type: array
@@ -407,4 +463,5 @@ spec:
                             nullable: true
                           principalName:
                             type: string
+                            nullable: true
         

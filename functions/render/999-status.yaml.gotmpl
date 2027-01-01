@@ -7,41 +7,42 @@
 
 {{- $s := $state.status }}
 
+{{- /* Strings are JSON-encoded; an empty value renders null, as before. */}}
 apiVersion: aws.hops.ops.com.ai/v1alpha1
 kind: IdentityCenter
 status:
-  organizationName: {{ $s.organizationName }}
+  organizationName: {{ $s.organizationName | toJson }}
   identityCenter:
-    instanceArn: {{ $s.identityCenter.instanceArn }}
+    instanceArn: {{ $s.identityCenter.instanceArn | default nil | toJson }}
     ready: {{ $s.identityCenter.ready }}
   identityStore:
-    id: {{ $s.identityStore.id }}
+    id: {{ $s.identityStore.id | default nil | toJson }}
 {{- if $s.identityStore.users }}
     users:
 {{- range $user := $s.identityStore.users }}
-      - name: {{ $user.name }}
-        id: {{ $user.id }}
+      - name: {{ $user.name | toJson }}
+        id: {{ $user.id | default nil | toJson }}
 {{- end }}
 {{- end }}
 {{- if $s.identityStore.groups }}
     groups:
 {{- range $group := $s.identityStore.groups }}
-      - name: {{ $group.name }}
-        id: {{ $group.id }}
+      - name: {{ $group.name | toJson }}
+        id: {{ $group.id | default nil | toJson }}
 {{- end }}
 {{- end }}
 {{- if $s.permissionSets }}
   permissionSets:
 {{- range $ps := $s.permissionSets }}
-    - name: {{ $ps.name }}
-      arn: {{ $ps.arn }}
+    - name: {{ $ps.name | toJson }}
+      arn: {{ $ps.arn | default nil | toJson }}
 {{- if $ps.assignments }}
       assignments:
       {{- range $assignment := $ps.assignments }}
-      - accountId: "{{ $assignment.accountId }}"
-        principalType: {{ $assignment.principalType }}
-        principalId: {{ $assignment.principalId }}
-        principalName: {{ $assignment.principalName }}
+      - accountId: {{ $assignment.accountId | toJson }}
+        principalType: {{ $assignment.principalType | toJson }}
+        principalId: {{ $assignment.principalId | default nil | toJson }}
+        principalName: {{ $assignment.principalName | default nil | toJson }}
       {{- end }}
 {{- end }}
 {{- end }}
